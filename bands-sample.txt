@@ -1,0 +1,24 @@
+# Band Ranker — sample band list
+# One band per line. Lines starting with # are ignored.
+# Edit this file, save it as bands.txt, and upload it alongside band-ranker.html.
+
+The Beatles
+The Rolling Stones
+Led Zeppelin
+Pink Floyd
+David Bowie
+The Clash
+Nirvana
+Radiohead
+Blur
+Oasis
+Pulp
+Suede
+Elastica
+Portishead
+Massive Attack
+Björk
+PJ Harvey
+Arcade Fire
+LCD Soundsystem
+Interpol

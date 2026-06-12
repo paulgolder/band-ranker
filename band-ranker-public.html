@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a0a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Band Ranker</title>
+<style>
+  :root {
+    --bg: #1a0a2e;
+    --surface: #2a1042;
+    --surface2: #3a1858;
+    --accent: #ff3c6e;
+    --accent2: #ff9f1c;
+    --text: #f0e6ff;
+    --muted: #a080c0;
+    --border: rgba(255,255,255,0.12);
+    --win: #4ade80;
+    --lose: #f87171;
+    --draw: #fbbf24;
+    --radius: 12px;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Barlow', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overscroll-behavior: none; }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 16px 20px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: 0; z-index: 10; }
+  .logo { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+  .logo span { color: var(--text); }
+  .stats-bar { display: flex; gap: 16px; font-size: 12px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+  .stats-bar b { color: var(--text); }
+  nav { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
+  nav button { flex: 1; padding: 12px 8px; background: none; border: none; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border-bottom: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav button:hover:not(.active) { color: var(--text); }
+  .page { display: none; flex: 1; padding: 20px; overflow-y: auto; }
+  .page.visible { display: flex; flex-direction: column; }
+  .match-count { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 24px; }
+  .versus-container { display: flex; flex-direction: column; gap: 12px; flex: 1; justify-content: center; }
+  .band-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; cursor: pointer; transition: transform 0.1s, background 0.15s, border-color 0.15s; user-select: none; -webkit-user-select: none; position: relative; overflow: hidden; }
+  .band-card::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; border-radius: var(--radius); }
+  .band-card.win-flash::before { background: rgba(74,222,128,0.15); opacity: 1; }
+  .band-card:active { transform: scale(0.98); background: var(--surface2); }
+  .band-card:hover { border-color: rgba(255,255,255,0.25); }
+  .band-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 28px; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.1; }
+  .band-elo { font-size: 12px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.1em; margin-top: 6px; }
+  .band-rank { position: absolute; top: 12px; right: 16px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 36px; color: rgba(255,255,255,0.06); letter-spacing: -0.02em; }
+  .vs-divider { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: 0.3em; color: var(--accent); text-transform: uppercase; }
+  .draw-btn { margin-top: 8px; width: 100%; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--draw); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  .draw-btn:hover { background: var(--surface2); border-color: var(--draw); }
+  .draw-btn:active { transform: scale(0.98); }
+  .skip-btn { margin-top: 8px; width: 100%; padding: 10px; background: none; border: none; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+  .skip-btn:hover { color: var(--text); }
+  .result-flash { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid var(--border); border-radius: 100px; padding: 10px 24px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 100; white-space: nowrap; }
+  .result-flash.show { opacity: 1; }
+  .rankings-controls { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; }
+  .search-input { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; color: var(--text); font-family: 'Barlow', sans-serif; font-size: 15px; outline: none; }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { border-color: rgba(255,255,255,0.3); }
+  .rank-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .rank-num { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 16px; color: var(--muted); min-width: 28px; text-align: right; }
+  .rank-num.top3 { color: var(--accent2); }
+  .rank-band-name { flex: 1; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-elo-val { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 14px; color: var(--muted); }
+  .rank-record { font-size: 11px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.05em; }
+  .rank-bar-wrap { width: 60px; height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .rank-bar { height: 100%; background: var(--accent); border-radius: 2px; }
+  .settings-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .settings-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .settings-row:last-child { margin-bottom: 0; }
+  .settings-label { font-size: 15px; color: var(--text); }
+  .settings-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn-primary { padding: 12px 20px; background: var(--accent); border: none; border-radius: var(--radius); color: white; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary { padding: 12px 20px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
+  .btn-secondary:hover { background: var(--surface); }
+  .sync-status { font-size: 12px; color: var(--muted); margin-top: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.05em; }
+  .sync-status.ok { color: var(--win); }
+  .sync-status.err { color: var(--lose); }
+  .match-history-item { font-size: 12px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; padding: 6px 0; border-bottom: 1px solid var(--border); letter-spacing: 0.03em; }
+  .match-history-item span.winner { color: var(--win); }
+  .match-history-item span.draw-col { color: var(--draw); }
+  .loading-screen { display: flex; align-items: center; justify-content: center; min-height: 60vh; flex-direction: column; gap: 16px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .spinner { width: 32px; height: 32px; border: 2px solid var(--surface2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+  .bands-textarea { width: 100%; min-height: 120px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: var(--text); font-family: 'Barlow', sans-serif; font-size: 13px; outline: none; resize: vertical; margin-top: 8px; }
+  .reload-notice { font-size: 12px; color: var(--muted); margin-top: 6px; font-family: 'Barlow Condensed', sans-serif; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Band<span>Ranker</span></div>
+    <div class="stats-bar">
+      <span><b id="hdr-matches">0</b> played</span>
+      <span><b id="hdr-bands">0</b> bands</span>
+    </div>
+  </header>
+
+  <nav>
+    <button class="active" onclick="showPage('match')">⚡ Match</button>
+    <button onclick="showPage('rankings')">🏆 Rankings</button>
+    <button onclick="showPage('history')">📋 History</button>
+    <button onclick="showPage('settings')">⚙ Settings</button>
+  </nav>
+
+  <div class="page visible" id="page-match">
+    <div id="match-loading" class="loading-screen">
+      <div class="spinner"></div>
+      <div>Loading bands…</div>
+    </div>
+    <div id="match-ui" style="display:none; flex-direction:column; flex:1;">
+      <div class="match-count" id="match-subtitle">Pick your favourite — tap to vote</div>
+      <div class="versus-container">
+        <div class="band-card" id="card-a" onclick="vote('a')">
+          <div class="band-rank" id="rank-a"></div>
+          <div class="band-name" id="name-a">—</div>
+          <div class="band-elo" id="elo-a">ELO 1500</div>
+        </div>
+        <div class="vs-divider">vs</div>
+        <div class="band-card" id="card-b" onclick="vote('b')">
+          <div class="band-rank" id="rank-b"></div>
+          <div class="band-name" id="name-b">—</div>
+          <div class="band-elo" id="elo-b">ELO 1500</div>
+        </div>
+        <button class="draw-btn" onclick="vote('draw')">= It's a Draw</button>
+        <button class="skip-btn" onclick="nextMatch()">↷ Skip this match</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-rankings">
+    <div class="rankings-controls">
+      <input class="search-input" type="text" placeholder="Search bands…" id="search-input" oninput="renderRankings()">
+    </div>
+    <div id="rankings-list"></div>
+  </div>
+
+  <div class="page" id="page-history">
+    <div id="history-list"></div>
+  </div>
+
+  <div class="page" id="page-settings">
+    <div class="settings-section">
+      <div class="settings-title">Matchmaking</div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">ELO window</div>
+          <div class="settings-sub">Max ELO gap between opponents</div>
+        </div>
+        <input type="number" id="elo-window" value="400" min="100" max="2000" style="width:70px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:15px;text-align:center;outline:none;">
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">K factor</div>
+          <div class="settings-sub">How much each result changes ELO</div>
+        </div>
+        <input type="number" id="k-factor" value="32" min="8" max="64" style="width:70px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:15px;text-align:center;outline:none;">
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Band list</div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label" id="band-count-label">Loading…</div>
+          <div class="settings-sub">Loaded from bands.txt in same folder</div>
+        </div>
+        <button class="btn-secondary" onclick="reloadBandsFromFile()">Reload</button>
+      </div>
+      <div style="margin-top:8px;">
+        <div class="settings-sub" style="margin-bottom:6px;">Add a single band:</div>
+        <div style="display:flex;gap:8px;">
+          <input class="search-input" type="text" id="new-band-input" placeholder="Band name…" style="flex:1;" onkeydown="if(event.key==='Enter')addBand()">
+          <button class="btn-primary" onclick="addBand()">Add</button>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <div class="settings-sub" style="margin-bottom:6px;">Or paste a list (one per line) to add multiple:</div>
+        <textarea class="bands-textarea" id="bulk-bands" placeholder="Band One&#10;Band Two&#10;Band Three"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn-primary" onclick="addBulkBands()" style="flex:1;">Add All</button>
+        </div>
+        <div class="reload-notice">To permanently update the master list, edit bands.txt on your server and tap Reload above.</div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Data</div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Export JSON</div>
+          <div class="settings-sub">Download full rankings + every match</div>
+        </div>
+        <button class="btn-secondary" onclick="exportData()">Export</button>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Import JSON</div>
+          <div class="settings-sub">Restore from a previous export</div>
+        </div>
+        <button class="btn-secondary" onclick="document.getElementById('import-file').click()">Import</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Sync to server</div>
+          <div class="settings-sub">POST rankings + history to your endpoint</div>
+        </div>
+        <button class="btn-primary" onclick="syncToServer()">Sync</button>
+      </div>
+      <input class="search-input" type="url" id="sync-url" placeholder="https://yoursite.com/band-ranker/save-rankings.php" style="width:100%;margin-top:8px;font-size:13px;">
+      <input class="search-input" type="text" id="sync-token" placeholder="Auth token (optional — leave blank if not set)" style="width:100%;margin-top:8px;font-size:13px;">
+      <div class="sync-status" id="sync-status"></div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Reset</div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Reset all ELO scores</div>
+          <div class="settings-sub">Keeps bands, resets all scores to 1500</div>
+        </div>
+        <button class="btn-secondary" onclick="resetElo()" style="color:var(--lose);border-color:var(--lose);">Reset ELO</button>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Full reset</div>
+          <div class="settings-sub">Wipes all local data and reloads</div>
+        </div>
+        <button class="btn-secondary" onclick="fullReset()" style="color:var(--lose);border-color:var(--lose);">Full Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="result-flash" id="result-flash"></div>
+
+<script>
+const DB_KEY = 'bandranker_v3';
+
+let state = {
+  bands: [],
+  matches: [],
+  settings: { eloWindow: 400, kFactor: 32, syncUrl: '' }
+};
+
+// ── State persistence ──────────────────────────────────────────
+function loadState() {
+  try {
+    const saved = localStorage.getItem(DB_KEY);
+    if (saved) {
+      state = JSON.parse(saved);
+      if (!state.settings) state.settings = { eloWindow: 400, kFactor: 32, syncUrl: '' };
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+function saveState() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+// ── Band list loading ──────────────────────────────────────────
+// Fetch bands.txt from same directory as this HTML file
+async function fetchBandList() {
+  const base = location.href.replace(/[^/]+$/, '');
+  const resp = await fetch(base + 'bands.txt?_=' + Date.now());
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const text = await resp.text();
+  return text.split('\n').map(l => l.trim()).filter(l => l.length > 0 && !l.startsWith('#'));
+}
+
+// Merge a fresh band list into existing state, preserving ELO for known bands
+function mergeBands(names) {
+  const seen = new Set();
+  const deduped = names.filter(n => {
+    const k = n.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  const existing = {};
+  state.bands.forEach(b => { existing[b.name.toLowerCase()] = b; });
+
+  state.bands = deduped.map(name => {
+    const ex = existing[name.toLowerCase()];
+    return ex ? ex : { name, elo: 1500, w: 0, d: 0, l: 0 };
+  });
+}
+
+async function reloadBandsFromFile() {
+  try {
+    showFlash('Reloading bands.txt…');
+    const names = await fetchBandList();
+    mergeBands(names);
+    saveState();
+    updateHeaderStats();
+    nextMatch();
+    showFlash(names.length + ' bands loaded from file');
+  } catch(e) {
+    showFlash('Could not fetch bands.txt');
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────
+async function init() {
+  const hadSavedState = loadState();
+
+  if (hadSavedState && state.bands.length > 0) {
+    // Already have data — show immediately, then silently try to merge any new bands from file
+    hideLoading();
+    nextMatch();
+    updateHeaderStats();
+    try {
+      const names = await fetchBandList();
+      const before = state.bands.length;
+      mergeBands(names);
+      saveState();
+      updateHeaderStats();
+      if (state.bands.length !== before) {
+        showFlash('Band list updated from file');
+        nextMatch();
+      }
+    } catch(e) { /* offline — no problem */ }
+  } else {
+    // First run — must load from file
+    try {
+      const names = await fetchBandList();
+      mergeBands(names);
+      saveState();
+    } catch(e) {
+      // File unreachable — shouldn't happen on first run, but handle gracefully
+      showFlash('Could not load bands.txt — check the file is in the same folder');
+    }
+    hideLoading();
+    nextMatch();
+    updateHeaderStats();
+  }
+
+  // Restore settings UI
+  document.getElementById('elo-window').value = state.settings.eloWindow || 400;
+  document.getElementById('k-factor').value = state.settings.kFactor || 32;
+  document.getElementById('sync-url').value = state.settings.syncUrl || '';
+}
+
+function hideLoading() {
+  document.getElementById('match-loading').style.display = 'none';
+  document.getElementById('match-ui').style.display = 'flex';
+}
+
+// ── Helpers ────────────────────────────────────────────────────
+function getRankedBands() {
+  return [...state.bands].sort((a, b) => b.elo - a.elo);
+}
+function getRank(name) {
+  return getRankedBands().findIndex(b => b.name === name) + 1;
+}
+function getBand(name) {
+  return state.bands.find(b => b.name === name);
+}
+function updateHeaderStats() {
+  document.getElementById('hdr-matches').textContent = state.matches.length;
+  document.getElementById('hdr-bands').textContent = state.bands.length;
+  const lbl = document.getElementById('band-count-label');
+  if (lbl) lbl.textContent = state.bands.length + ' bands loaded';
+}
+
+// ── ELO ───────────────────────────────────────────────────────
+function eloExpected(ra, rb) { return 1 / (1 + Math.pow(10, (rb - ra) / 400)); }
+function eloUpdate(ra, rb, scoreA) {
+  const k = parseInt(document.getElementById('k-factor').value) || 32;
+  const ea = eloExpected(ra, rb);
+  return [Math.round(ra + k * (scoreA - ea)), Math.round(rb + k * ((1 - scoreA) - (1 - ea)))];
+}
+
+// ── Matchmaking ────────────────────────────────────────────────
+function pickMatch() {
+  const window_ = parseInt(document.getElementById('elo-window').value) || 400;
+  const ranked = getRankedBands();
+  const n = ranked.length;
+  const totalM = b => b.w + b.d + b.l;
+  const maxM = Math.max(...state.bands.map(totalM), 1);
+
+  let candidates = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(ranked[i].elo - ranked[j].elo) <= window_) {
+        const weight = (maxM - totalM(ranked[i]) + 1) * (maxM - totalM(ranked[j]) + 1);
+        candidates.push({ a: ranked[i], b: ranked[j], weight });
+      }
+    }
+  }
+
+  // Widen window if needed
+  if (candidates.length === 0) {
+    let w2 = window_;
+    while (candidates.length === 0 && w2 < 5000) {
+      w2 += 200;
+      for (let i = 0; i < n; i++)
+        for (let j = i + 1; j < n; j++)
+          if (Math.abs(ranked[i].elo - ranked[j].elo) <= w2)
+            candidates.push({ a: ranked[i], b: ranked[j], weight: 1 });
+    }
+  }
+
+  if (candidates.length === 0) return { a: ranked[0], b: ranked[1] };
+
+  const total = candidates.reduce((s, c) => s + c.weight, 0);
+  let r = Math.random() * total;
+  for (const c of candidates) {
+    r -= c.weight;
+    if (r <= 0) return Math.random() < 0.5 ? { a: c.a, b: c.b } : { a: c.b, b: c.a };
+  }
+  const c = candidates[Math.floor(Math.random() * candidates.length)];
+  return { a: c.a, b: c.b };
+}
+
+// ── Match UI ───────────────────────────────────────────────────
+function nextMatch() {
+  if (state.bands.length < 2) return;
+  const { a, b } = pickMatch();
+  state.currentA = a.name;
+  state.currentB = b.name;
+  renderMatch();
+}
+
+function renderMatch() {
+  const a = getBand(state.currentA);
+  const b = getBand(state.currentB);
+  if (!a || !b) return;
+  document.getElementById('name-a').textContent = a.name;
+  document.getElementById('name-b').textContent = b.name;
+  document.getElementById('elo-a').textContent = `ELO ${a.elo}  ·  #${getRank(a.name)}  ·  ${a.w}W ${a.d}D ${a.l}L`;
+  document.getElementById('elo-b').textContent = `ELO ${b.elo}  ·  #${getRank(b.name)}  ·  ${b.w}W ${b.d}D ${b.l}L`;
+  document.getElementById('rank-a').textContent = '#' + getRank(a.name);
+  document.getElementById('rank-b').textContent = '#' + getRank(b.name);
+  document.getElementById('match-subtitle').textContent = `Match #${state.matches.length + 1} — tap the winner`;
+  updateHeaderStats();
+}
+
+function vote(result) {
+  const a = getBand(state.currentA);
+  const b = getBand(state.currentB);
+  if (!a || !b) return;
+  const scoreA = result === 'a' ? 1 : result === 'b' ? 0 : 0.5;
+  const [newEloA, newEloB] = eloUpdate(a.elo, b.elo, scoreA);
+  const deltaA = newEloA - a.elo;
+  const deltaB = newEloB - b.elo;
+  a.elo = newEloA; b.elo = newEloB;
+  if (result === 'a') { a.w++; b.l++; }
+  else if (result === 'b') { b.w++; a.l++; }
+  else { a.d++; b.d++; }
+
+  state.matches.push({ ts: Date.now(), a: state.currentA, b: state.currentB, result, eloA: newEloA, eloB: newEloB, deltaA, deltaB });
+  saveState();
+
+  if (result !== 'draw') {
+    const wCard = result === 'a' ? 'card-a' : 'card-b';
+    const el = document.getElementById(wCard);
+    el.classList.add('win-flash');
+    setTimeout(() => el.classList.remove('win-flash'), 400);
+  }
+
+  const winner = result === 'a' ? a : result === 'b' ? b : null;
+  showFlash(winner ? `${winner.name} wins! +${Math.abs(deltaA > 0 ? deltaA : deltaB)}` : `Draw! ±${Math.abs(deltaA)}`);
+  setTimeout(() => nextMatch(), 350);
+}
+
+function showFlash(msg) {
+  const el = document.getElementById('result-flash');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._flashTimer);
+  window._flashTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ── Rankings ───────────────────────────────────────────────────
+function renderRankings() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+  const ranked = getRankedBands();
+  const maxElo = ranked[0]?.elo || 1500;
+  const minElo = ranked[ranked.length - 1]?.elo || 1500;
+  const eloRange = (maxElo - minElo) || 1;
+  const filtered = q ? ranked.filter(b => b.name.toLowerCase().includes(q)) : ranked;
+
+  if (!filtered.length) {
+    document.getElementById('rankings-list').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-family:\'Barlow Condensed\',sans-serif;text-transform:uppercase;letter-spacing:0.1em;">No bands found</div>';
+    return;
+  }
+
+  document.getElementById('rankings-list').innerHTML = filtered.map(band => {
+    const absRank = ranked.indexOf(band) + 1;
+    const total = band.w + band.d + band.l;
+    const barPct = Math.round(((band.elo - minElo) / eloRange) * 100);
+    return `<div class="rank-item">
+      <div class="rank-num ${absRank <= 3 ? 'top3' : ''}">${absRank}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="rank-band-name">${band.name}</div>
+        <div class="rank-record">${total > 0 ? `${band.w}W ${band.d}D ${band.l}L` : 'No matches yet'}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="rank-elo-val">${band.elo}</div>
+        <div class="rank-bar-wrap"><div class="rank-bar" style="width:${barPct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── History ────────────────────────────────────────────────────
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!state.matches.length) {
+    list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-family:\'Barlow Condensed\',sans-serif;text-transform:uppercase;letter-spacing:0.1em;">No matches yet</div>';
+    return;
+  }
+  list.innerHTML = [...state.matches].reverse().slice(0, 300).map(m => {
+    const dt = new Date(m.ts).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+    if (m.result === 'draw')
+      return `<div class="match-history-item"><span class="draw-col">Draw</span>: ${m.a} vs ${m.b} &nbsp;·&nbsp; ${dt}</div>`;
+    const winner = m.result === 'a' ? m.a : m.b;
+    const loser  = m.result === 'a' ? m.b : m.a;
+    const delta  = m.result === 'a' ? m.deltaA : m.deltaB;
+    return `<div class="match-history-item"><span class="winner">${winner}</span> beat ${loser} (+${Math.abs(delta)}) &nbsp;·&nbsp; ${dt}</div>`;
+  }).join('');
+}
+
+// ── Settings actions ───────────────────────────────────────────
+function addBand() {
+  const inp = document.getElementById('new-band-input');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (state.bands.find(b => b.name.toLowerCase() === name.toLowerCase())) { showFlash('Already in list!'); return; }
+  state.bands.push({ name, elo: 1500, w: 0, d: 0, l: 0 });
+  saveState(); updateHeaderStats(); inp.value = '';
+  showFlash(name + ' added!');
+}
+
+function addBulkBands() {
+  const raw = document.getElementById('bulk-bands').value;
+  const names = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  let added = 0;
+  names.forEach(name => {
+    if (!state.bands.find(b => b.name.toLowerCase() === name.toLowerCase())) {
+      state.bands.push({ name, elo: 1500, w: 0, d: 0, l: 0 });
+      added++;
+    }
+  });
+  saveState(); updateHeaderStats();
+  document.getElementById('bulk-bands').value = '';
+  showFlash(added + ' band' + (added !== 1 ? 's' : '') + ' added');
+}
+
+function exportData() {
+  const ranked = getRankedBands();
+  const blob = new Blob([JSON.stringify({
+    exported: new Date().toISOString(),
+    totalMatches: state.matches.length,
+    rankings: ranked.map((b, i) => ({ rank: i+1, name: b.name, elo: b.elo, w: b.w, d: b.d, l: b.l })),
+    matches: state.matches
+  }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'band-rankings-' + new Date().toISOString().split('T')[0] + '.json';
+  a.click();
+  showFlash('Exported!');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.rankings) {
+        data.rankings.forEach(r => {
+          const band = getBand(r.name);
+          if (band) { band.elo = r.elo; band.w = r.w||0; band.d = r.d||0; band.l = r.l||0; }
+          else state.bands.push({ name: r.name, elo: r.elo, w: r.w||0, d: r.d||0, l: r.l||0 });
+        });
+        if (data.matches) state.matches = data.matches;
+        saveState(); updateHeaderStats(); nextMatch();
+        showFlash('Import successful!');
+      }
+    } catch(e) { showFlash('Import failed — invalid file'); }
+  };
+  reader.readAsText(file);
+}
+
+async function syncToServer() {
+  const url = document.getElementById('sync-url').value.trim();
+  const token = document.getElementById('sync-token').value.trim();
+  const statusEl = document.getElementById('sync-status');
+  if (!url) { statusEl.textContent = 'Enter a sync URL first'; statusEl.className = 'sync-status err'; return; }
+  state.settings.syncUrl = url;
+  state.settings.syncToken = token;
+  saveState();
+  statusEl.textContent = 'Syncing…'; statusEl.className = 'sync-status';
+  try {
+    const ranked = getRankedBands();
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['X-Auth-Token'] = token;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        exported: new Date().toISOString(),
+        totalMatches: state.matches.length,
+        rankings: ranked.map((b,i) => ({ rank: i+1, name: b.name, elo: b.elo, w: b.w, d: b.d, l: b.l })),
+        matches: state.matches
+      })
+    });
+    if (res.ok) { statusEl.textContent = '✓ Synced at ' + new Date().toLocaleTimeString(); statusEl.className = 'sync-status ok'; }
+    else { statusEl.textContent = 'Server error: ' + res.status; statusEl.className = 'sync-status err'; }
+  } catch(e) { statusEl.textContent = 'Sync failed — are you online?'; statusEl.className = 'sync-status err'; }
+}
+
+function resetElo() {
+  if (!confirm('Reset all ELO scores to 1500? Match history will be cleared.')) return;
+  state.bands.forEach(b => { b.elo = 1500; b.w = 0; b.d = 0; b.l = 0; });
+  state.matches = [];
+  saveState(); nextMatch(); showFlash('ELO reset!');
+}
+
+function fullReset() {
+  if (!confirm('Wipe all local data and reload from bands.txt?')) return;
+  localStorage.removeItem(DB_KEY);
+  location.reload();
+}
+
+// ── Nav ────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('visible'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('visible');
+  ['match','rankings','history','settings'].forEach((n, i) => {
+    if (n === name) document.querySelectorAll('nav button')[i].classList.add('active');
+  });
+  if (name === 'rankings') renderRankings();
+  if (name === 'history') renderHistory();
+  if (name === 'settings') {
+    document.getElementById('elo-window').value = state.settings.eloWindow || 400;
+    document.getElementById('k-factor').value = state.settings.kFactor || 32;
+    document.getElementById('sync-url').value = state.settings.syncUrl || '';
+    document.getElementById('sync-token').value = state.settings.syncToken || '';
+  }
+}
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'elo-window') state.settings.eloWindow = parseInt(e.target.value);
+  if (e.target.id === 'k-factor') state.settings.kFactor = parseInt(e.target.value);
+  saveState();
+});
+
+// ── Service worker for offline ─────────────────────────────────
+if ('serviceWorker' in navigator) {
+  const swCode = `
+const CACHE='bandranker-v2';
+const BASE=self.location.href.replace(/[^/]+$/,'');
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll([BASE,BASE+'bands.txt'])));
+  self.skipWaiting();
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));
+  self.clients.claim();
+});
+self.addEventListener('fetch',e=>{
+  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{
+    const clone=res.clone();
+    caches.open(CACHE).then(c=>c.put(e.request,clone));
+    return res;
+  }).catch(()=>caches.match(e.request))));
+});`.trim();
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
